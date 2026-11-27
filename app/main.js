@@ -4,7 +4,7 @@
 // link: #/ shows all deals, #/?cat=TVs&minOff=40 shows TVs at least 40% off,
 // #/deal/<id> shows one deal. window.__shotReady is false while a page
 // renders and true once it is on screen, so a screenshot script knows when
-// to capture.
+// to capture. Keyboard: "/" focuses the search box, Escape clears it.
 
 import { deals } from "./deals.js";
 import { dealPage, listPage, missingPage, dealRow } from "./views.js";
@@ -56,6 +56,15 @@ function wireList(f) {
     writeFilters(f);
     rerenderRows();
   });
+  q.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      q.value = "";
+      f.q = "";
+      writeFilters(f);
+      rerenderRows();
+      q.blur();
+    }
+  });
   for (const chip of document.querySelectorAll(".chip")) {
     chip.addEventListener("click", () => {
       f.cat = chip.dataset.cat;
@@ -88,6 +97,13 @@ function render() {
   window.scrollTo(0, 0);
   window.__shotReady = true;
 }
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "SELECT") {
+    e.preventDefault();
+    document.getElementById("q")?.focus();
+  }
+});
 
 window.addEventListener("hashchange", render);
 render();

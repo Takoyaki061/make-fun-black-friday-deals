@@ -2,8 +2,11 @@
 // before it goes into the page. The list is a dense table of deals: one row
 // per deal with its product, store, sale price, usual price, discount,
 // verdict pill, check time and store link, so a shopper (and a screenshot)
-// can compare at a glance. The detail page adds the verdict evidence, the
-// cross-store comparison and the source.
+// can compare at a glance. A "Top picks today" strip puts the three best
+// deals above the table, so the best deal is the first thing a shopper sees.
+// The detail page adds the verdict evidence, the cross-store comparison and
+// the source. On a phone the table reflows into one card per deal (see
+// style.css), using the data-label attributes set here.
 
 import { CATEGORIES, VERDICTS, deals } from "./deals.js";
 import { applyFilters, categoryCounts, stores } from "./filters.js";
@@ -20,15 +23,20 @@ function alsoAtLine(d) {
   return `<span class="also">Also at ${parts}</span>`;
 }
 
+// The three best deals by the default sort, for the top-picks strip.
+export function topPicks() {
+  return applyFilters(deals, { q: "", cat: "All", store: "All", minOff: "0", sort: "verdict" }).slice(0, 3);
+}
+
 export function dealRow(d) {
   return `<tr>
-  <td class="product"><a href="#/deal/${encodeURIComponent(d.id)}">${escape(d.title)}</a>${alsoAtLine(d)}</td>
-  <td class="store">${escape(d.store)}</td>
-  <td class="price">${usd(d.price)} <s>${usd(d.was)}</s></td>
-  <td class="pct"><span class="pct-chip">-${percentOff(d)}%</span><span class="save">save ${usd(saved(d))}</span></td>
-  <td>${verdictPill(d)}</td>
-  <td class="checked">${checkedAt(d.checked)}</td>
-  <td class="go"><a href="${escape(d.url)}" rel="noopener" target="_blank">View at ${escape(d.store)} &rarr;</a></td>
+  <td class="product" data-label="Product"><a href="#/deal/${encodeURIComponent(d.id)}">${escape(d.title)}</a>${alsoAtLine(d)}</td>
+  <td class="store" data-label="Store">${escape(d.store)}</td>
+  <td class="price" data-label="Price">${usd(d.price)} <s>${usd(d.was)}</s></td>
+  <td class="pct" data-label="Discount"><span class="pct-chip">-${percentOff(d)}%</span><span class="save">save ${usd(saved(d))}</span></td>
+  <td data-label="Verdict">${verdictPill(d)}</td>
+  <td class="checked" data-label="Checked">${checkedAt(d.checked)}</td>
+  <td class="go" data-label="Store link"><a href="${escape(d.url)}" rel="noopener" target="_blank">View at ${escape(d.store)} &rarr;</a></td>
 </tr>`;
 }
 
@@ -53,21 +61,26 @@ export function listPage(f) {
     .join("");
   const rows = shown.length === 0 ? `<tr><td colspan="7" class="empty">No deal matches these filters. Try clearing the search or lowering the discount.</td></tr>` : shown.map(dealRow).join("");
   const lowest = deals.filter((d) => d.verdict === "lowest").length;
-  return `<p class="lede">Every price below was read at a named store on Black Friday itself, 27 Nov 2026, and each deal carries an honest verdict: a true low, a strong cut, a routine sale, or a discount that rests on a raised list price.</p>
+  const totalSaved = Math.round(deals.reduce((s, d) => s + (d.was - d.price), 0));
+  const picks = topPicks()
+    .map(
+      (d) => `<a class="pick" href="#/deal/${encodeURIComponent(d.id)}"><span class="pick-name">${escape(d.title)}</span><span class="pick-price">${usd(d.price)} <s>${usd(d.was)}</s></span><span class="pct-chip">-${percentOff(d)}%</span>${verdictPill(d)}</a>`,
+    )
+    .join("");
+  return `<section class="picks" aria-label="Top picks today"><span class="picks-label">Top picks today</span>${picks}</section>
 <section class="filters" aria-label="Find a deal">
   <label class="search">Search <input type="search" id="q" value="${escape(f.q ?? "")}" placeholder="Try &ldquo;OLED&rdquo;, &ldquo;Dyson&rdquo;, &ldquo;headphones&rdquo;&hellip;"></label>
-  <div class="chips" role="group" aria-label="Category">${chips}</div>
-  <div class="selects">
-    <label>Store <select id="store">${storeOptions}</select></label>
-    <label>Discount <select id="minOff">${minOptions}</select></label>
-    <label>Sort <select id="sort">${sortOptions}</select></label>
-  </div>
+  <label>Store <select id="store">${storeOptions}</select></label>
+  <label>Discount <select id="minOff">${minOptions}</select></label>
+  <label>Sort <select id="sort">${sortOptions}</select></label>
 </section>
-<p class="count" id="count">Showing <b>${shown.length}</b> of <b>${deals.length}</b> deals &middot; <b>${lowest}</b> at their lowest tracked price</p>
+<div class="chips" role="group" aria-label="Category">${chips}</div>
+<p class="count" id="count">Showing <b>${shown.length}</b> of <b>${deals.length}</b> deals &middot; <b>${lowest}</b> at their lowest tracked price &middot; <b>${usd(totalSaved)}</b> total savings if you bought one of each</p>
 <table class="deals">
   <thead><tr><th>Product</th><th>Store</th><th>Price</th><th>Discount</th><th>Verdict</th><th>Checked</th><th></th></tr></thead>
   <tbody id="rows">${rows}</tbody>
-</table>`;
+</table>
+<p class="lede">Every price below was read at a named store on Black Friday itself, 27 Nov 2026, and each deal carries an honest verdict: a true low, a strong cut, a routine sale, or a discount that rests on a raised list price. Press <kbd>/</kbd> to search.</p>`;
 }
 
 export function dealPage(d) {

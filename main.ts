@@ -13,7 +13,7 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDossier } from "./vendor/makefun-frontend.ts";
@@ -30,6 +30,17 @@ if (shots.length < 3 || shots.length > 4) throw new Error(`screenshots/: need 3 
 for (const shot of shots) {
   const bytes = statSync(join(shotsDir, shot)).size;
   if (bytes > 262144) throw new Error(`screenshots/${shot} is ${bytes} bytes, over the 256 KiB cap`);
+  if (bytes === 0) throw new Error(`screenshots/${shot} is empty`);
+}
+
+// Pre-flight: a screenshot that is not a whole JPEG or PNG (checked by its
+// magic bytes) would fail the gate's screenshots row, so refuse it here.
+const MAGIC = { jpg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47] };
+for (const shot of shots) {
+  const head = [...readFileSync(join(shotsDir, shot)).subarray(0, 4)];
+  const isJpg = MAGIC.jpg.every((b, i) => head[i] === b);
+  const isPng = MAGIC.png.every((b, i) => head[i] === b);
+  if (!isJpg && !isPng) throw new Error(`screenshots/${shot} is not a JPEG or PNG`);
 }
 
 mkdirSync(out, { recursive: true });
